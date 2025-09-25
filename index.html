@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Pengaduan Siswa</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Icon library -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc; /* slate-50 */
+        }
+        /* Custom scrollbar for better aesthetics */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9; /* slate-100 */
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; /* slate-300 */
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; /* slate-400 */
+        }
+    </style>
+</head>
+<body class="antialiased text-slate-800">
+
+    <div class="container mx-auto max-w-4xl p-4 sm:p-6 lg:p-8">
+        
+        <!-- Header -->
+        <header class="text-center mb-10">
+            <h1 class="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight">Portal Pengaduan Siswa</h1>
+            <p class="mt-2 text-slate-600 max-w-2xl mx-auto">Salurkan aspirasi, keluhan, dan masukan Anda untuk sekolah yang lebih baik. Kami mendengarkan.</p>
+        </header>
+
+        <!-- Main Content -->
+        <main class="grid grid-cols-1 md:grid-cols-3 gap-8">
+
+            <!-- Form Section -->
+            <div class="md:col-span-1">
+                <div class="bg-white p-6 rounded-xl shadow-lg border border-slate-200 sticky top-8">
+                    <h2 class="text-xl font-semibold mb-4 flex items-center">
+                        <i data-lucide="file-pen-line" class="w-5 h-5 mr-2 text-indigo-600"></i>
+                        Buat Laporan Baru
+                    </h2>
+                    <form id="complaintForm">
+                        <div class="space-y-4">
+                            <!-- Name Input -->
+                            <div>
+                                <label for="studentName" class="block text-sm font-medium text-slate-700 mb-1">Nama Anda</label>
+                                <input type="text" id="studentName" name="studentName" placeholder="Masukkan nama lengkap" class="w-full px-3 py-2 border border-slate-300 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 ease-in-out disabled:bg-slate-100 disabled:cursor-not-allowed">
+                            </div>
+
+                            <!-- Anonymous Checkbox -->
+                            <div class="flex items-center">
+                                <input id="isAnonymous" name="isAnonymous" type="checkbox" class="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-slate-300 rounded">
+                                <label for="isAnonymous" class="ml-2 block text-sm text-slate-900">Kirim sebagai Anonim</label>
+                            </div>
+
+                            <!-- Complaint Textarea -->
+                            <div>
+                                <label for="complaintMessage" class="block text-sm font-medium text-slate-700 mb-1">Isi Laporan / Aspirasi</label>
+                                <textarea id="complaintMessage" name="complaintMessage" rows="5" required placeholder="Tuliskan laporan atau aspirasi Anda secara detail di sini..." class="w-full px-3 py-2 border border-slate-300 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 ease-in-out"></textarea>
+                            </div>
+
+                            <!-- Submit Button -->
+                            <div>
+                                <button type="submit" id="submitButton" class="w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all duration-200 disabled:bg-indigo-400">
+                                    <span id="buttonText">Kirim Laporan</span>
+                                    <div id="buttonSpinner" class="hidden animate-spin rounded-full h-5 w-5 border-b-2 border-white ml-2"></div>
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="successMessage" class="hidden mt-4 p-3 bg-green-100 text-green-800 border border-green-200 rounded-md text-sm">
+                        Laporan Anda berhasil terkirim!
+                    </div>
+                </div>
+            </div>
+
+            <!-- List of Complaints Section -->
+            <div class="md:col-span-2">
+                <h2 class="text-xl font-semibold mb-4 flex items-center">
+                    <i data-lucide="list-checks" class="w-5 h-5 mr-2 text-slate-600"></i>
+                    Daftar Laporan Masuk
+                </h2>
+                <div id="complaintsList" class="space-y-4">
+                    <!-- Placeholder when loading or empty -->
+                    <div id="listPlaceholder" class="text-center py-10 px-4 bg-white rounded-xl shadow-sm border border-slate-200">
+                        <i data-lucide="loader-2" class="mx-auto h-12 w-12 text-slate-400 animate-spin"></i>
+                        <p class="mt-4 text-sm text-slate-500">Memuat laporan...</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Firebase SDK and App Logic -->
+    <script type="module">
+        // Firebase Imports
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getFirestore, collection, addDoc, query, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        // --- Firebase Configuration ---
+        // These global variables are provided by the environment.
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+
+        let db, auth, userId;
+
+        // --- DOM Element References ---
+        const complaintForm = document.getElementById('complaintForm');
+        const studentNameInput = document.getElementById('studentName');
+        const isAnonymousCheckbox = document.getElementById('isAnonymous');
+        const complaintMessageInput = document.getElementById('complaintMessage');
+        const submitButton = document.getElementById('submitButton');
+        const buttonText = document.getElementById('buttonText');
+        const buttonSpinner = document.getElementById('buttonSpinner');
+        const successMessage = document.getElementById('successMessage');
+        const complaintsList = document.getElementById('complaintsList');
+        const listPlaceholder = document.getElementById('listPlaceholder');
+
+        // --- Event Listeners ---
+        
+        // Handle anonymous checkbox change
+        isAnonymousCheckbox.addEventListener('change', () => {
+            if (isAnonymousCheckbox.checked) {
+                studentNameInput.value = '';
+                studentNameInput.disabled = true;
+                studentNameInput.placeholder = 'Nama disembunyikan';
+            } else {
+                studentNameInput.disabled = false;
+                studentNameInput.placeholder = 'Masukkan nama lengkap';
+            }
+        });
+
+        // Handle form submission
+        complaintForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            // Validate message
+            if (!complaintMessageInput.value.trim()) {
+                alert('Mohon isi laporan atau aspirasi Anda.');
+                return;
+            }
+
+            // Set loading state
+            setLoading(true);
+
+            try {
+                const name = isAnonymousCheckbox.checked ? 'Anonim' : studentNameInput.value.trim() || 'Anonim';
+                const message = complaintMessageInput.value.trim();
+
+                // Path for public data storage
+                const reportsCollectionPath = `/artifacts/${appId}/public/data/laporanSiswa`;
+                const reportsCollection = collection(db, reportsCollectionPath);
+
+                // Add document to Firestore
+                await addDoc(reportsCollection, {
+                    name: name,
+                    message: message,
+                    status: 'Menunggu Ditinjau',
+                    schoolResponse: 'Belum ada tindak lanjut.',
+                    createdAt: serverTimestamp(),
+                    submitterId: userId // Store submitter ID for potential future use
+                });
+
+                // Reset form and show success message
+                complaintForm.reset();
+                studentNameInput.disabled = false;
+                showSuccessMessage();
+
+            } catch (error) {
+                console.error("Error adding document: ", error);
+                alert('Terjadi kesalahan saat mengirim laporan. Silakan coba lagi.');
+            } finally {
+                // Reset loading state
+                setLoading(false);
+            }
+        });
+
+        // --- Helper Functions ---
+
+        // Toggle button loading state
+        function setLoading(isLoading) {
+            submitButton.disabled = isLoading;
+            if (isLoading) {
+                buttonText.textContent = 'Mengirim...';
+                buttonSpinner.classList.remove('hidden');
+            } else {
+                buttonText.textContent = 'Kirim Laporan';
+                buttonSpinner.classList.add('hidden');
+            }
+        }
+
+        // Show success message and hide it after a delay
+        function showSuccessMessage() {
+            successMessage.classList.remove('hidden');
+            setTimeout(() => {
+                successMessage.classList.add('hidden');
+            }, 3000);
+        }
+
+        // Format Firestore timestamp to a readable string
+        function formatTimestamp(timestamp) {
+            if (!timestamp) return 'Baru saja';
+            const date = timestamp.toDate();
+            return date.toLocaleString('id-ID', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+        
+        // Get color class based on status
+        function getStatusBadge(status) {
+            switch (status) {
+                case 'Sedang Diproses':
+                    return 'bg-yellow-100 text-yellow-800';
+                case 'Selesai':
+                    return 'bg-green-100 text-green-800';
+                case 'Ditolak':
+                    return 'bg-red-100 text-red-800';
+                case 'Menunggu Ditinjau':
+                default:
+                    return 'bg-blue-100 text-blue-800';
+            }
+        }
+
+        // --- Main Logic ---
+        
+        // Render the list of complaints
+        function renderComplaints(docs) {
+            complaintsList.innerHTML = ''; // Clear existing list
+
+            if (docs.length === 0) {
+                listPlaceholder.innerHTML = `
+                    <i data-lucide="inbox" class="mx-auto h-12 w-12 text-slate-400"></i>
+                    <p class="mt-4 text-sm text-slate-500">Belum ada laporan yang masuk. Jadilah yang pertama!</p>
+                `;
+                complaintsList.appendChild(listPlaceholder);
+            } else {
+                docs.forEach(doc => {
+                    const complaint = doc.data();
+                    const card = document.createElement('div');
+                    card.className = 'bg-white p-5 rounded-xl shadow-sm border border-slate-200 transition-all hover:shadow-md hover:border-slate-300';
+                    card.innerHTML = `
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="font-semibold text-slate-900">${complaint.name}</p>
+                                <p class="text-xs text-slate-500">${formatTimestamp(complaint.createdAt)}</p>
+                            </div>
+                            <span class="text-xs font-medium px-2.5 py-0.5 rounded-full ${getStatusBadge(complaint.status)}">
+                                ${complaint.status}
+                            </span>
+                        </div>
+                        <p class="mt-3 text-slate-700 whitespace-pre-wrap">${complaint.message}</p>
+                        <div class="mt-4 pt-4 border-t border-slate-200">
+                            <h4 class="text-sm font-semibold text-slate-800 flex items-center">
+                                <i data-lucide="school" class="w-4 h-4 mr-2 text-indigo-700"></i>
+                                Tindak Lanjut dari Sekolah
+                            </h4>
+                            <p class="mt-1 text-sm text-slate-600 italic">${complaint.schoolResponse}</p>
+                        </div>
+                    `;
+                    complaintsList.appendChild(card);
+                });
+            }
+            lucide.createIcons(); // Re-render icons after updating DOM
+        }
+
+        // Initialize Firebase and fetch data
+        async function initialize() {
+            if (Object.keys(firebaseConfig).length === 0) {
+                complaintsList.innerHTML = `<div class="text-center py-10 px-4 bg-red-100 text-red-800 rounded-xl">Konfigurasi Firebase tidak ditemukan. Aplikasi tidak dapat berjalan.</div>`;
+                return;
+            }
+            
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                
+                onAuthStateChanged(auth, user => {
+                    if (user) {
+                        userId = user.uid;
+                        // Path for public data storage
+                        const reportsCollectionPath = `/artifacts/${appId}/public/data/laporanSiswa`;
+                        const q = query(collection(db, reportsCollectionPath));
+                        
+                        // Set up real-time listener
+                        onSnapshot(q, (snapshot) => {
+                            const sortedDocs = snapshot.docs.sort((a, b) => {
+                                const timeA = a.data().createdAt?.toMillis() || 0;
+                                const timeB = b.data().createdAt?.toMillis() || 0;
+                                return timeB - timeA; // Sort descending (newest first)
+                            });
+                            renderComplaints(sortedDocs);
+                        }, (error) => {
+                            console.error("Error listening to collection: ", error);
+                            listPlaceholder.innerHTML = `<p class="text-red-600">Gagal memuat data. Silakan refresh halaman.</p>`;
+                        });
+                    }
+                });
+
+                // Sign in the user
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+            } catch (error) {
+                console.error("Firebase initialization failed:", error);
+                complaintsList.innerHTML = `<div class="text-center py-10 px-4 bg-red-100 text-red-800 rounded-xl">Inisialisasi aplikasi gagal. ${error.message}</div>`;
+            }
+        }
+
+        // Start the application
+        initialize();
+    </script>
+</body>
+</html>
